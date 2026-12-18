@@ -167,10 +167,23 @@ void leapmotion_protocol::set_device(net::device_base& dev)
   m_handle = m_instance->subscribe(std::move(opt));
 }
 
-leapmotion_protocol::~leapmotion_protocol()
+// generic_device::~generic_device calls stop(), then destroys the node tree,
+// and only then destroys the protocol. The tracking callback holds references
+// to the parameters of that tree, so it must be unsubscribed here: unsubscribe
+// takes the subscribers lock, which waits for a callback still running on the
+// Leap thread, and none runs after it.
+void leapmotion_protocol::stop()
 {
   if(m_instance && m_handle)
+  {
     m_instance->unsubscribe(m_handle);
+    m_handle.reset();
+  }
+}
+
+leapmotion_protocol::~leapmotion_protocol()
+{
+  stop();
 }
 
 static double distance_conversion_factor(std::string_view unit)
